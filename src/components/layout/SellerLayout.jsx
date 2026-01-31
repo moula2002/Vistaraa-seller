@@ -1,16 +1,25 @@
 import { Outlet } from "react-router-dom";
-import Sidebar from "../layout/Sidebar";
-import Navbar from "../layout/Navbar";
+import Sidebar from "./Sidebar";
+import Navbar from "./Navbar";
 
 export default function SellerLayout() {
   return (
-    <div className="flex">
+    <div className="flex min-h-screen bg-gray-100">
+
+      {/* Sidebar */}
       <Sidebar />
-      <div className="flex-1">
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col">
+
+        {/* Top Navbar */}
         <Navbar />
-        <div className="p-4">
-          <Outlet />
-        </div>
+
+        {/* Page Content */}
+        <main className="flex-1 p-4 overflow-auto">
+          <Outlet />   {/* 🔥 VERY IMPORTANT */}
+        </main>
+
       </div>
     </div>
   );

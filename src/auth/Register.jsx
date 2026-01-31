@@ -1,3 +1,6 @@
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "../config/firebase";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -11,6 +14,8 @@ import vistaraa from "../assets/icons/Vistaraa-icon.png";
 export default function Register() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   // States to toggle password visibility
   const [showPass, setShowPass] = useState(false);
@@ -23,17 +28,104 @@ export default function Register() {
     password: "", confirmPassword: "",
   });
 
-  const nextStep = () => setStep(step + 1);
-  const prevStep = () => setStep(step - 1);
+  const nextStep = () => {
+    // Validate current step before proceeding
+    if (step === 1 && (!form.firstName || !form.lastName || !form.email || !form.phone)) {
+      setError("Please fill all personal details");
+      return;
+    }
+    if (step === 2 && (!form.businessName || !form.businessType)) {
+      setError("Please fill all business details");
+      return;
+    }
+    if (step === 3 && (!form.address || !form.city || !form.state || !form.pincode)) {
+      setError("Please fill all address details");
+      return;
+    }
+    setError("");
+    setStep(step + 1);
+  };
+
+  const prevStep = () => {
+    setError("");
+    setStep(step - 1);
+  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert("Registration request sent successfully! 🚀");
-    navigate("/seller/documents"); 
+    setError("");
+    setLoading(true);
+
+    // Validation
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match");
+      setLoading(false);
+      return;
+    }
+
+    if (form.password.length < 8) {
+      setError("Password must be at least 8 characters long");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Create Auth Account
+      const userCred = await createUserWithEmailAndPassword(
+        auth, 
+        form.email, 
+        form.password
+      );
+      const sellerId = userCred.user.uid;
+
+      // Remove password fields from data to store in Firestore
+      const { password, confirmPassword, ...sellerData } = form;
+
+      // Save Seller Data to Firestore
+      await setDoc(doc(db, "sellers", sellerId), {
+        ...sellerData,
+        sellerId: sellerId,
+        status: "pending",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        // Add additional metadata
+        emailVerified: false,
+        approvalStatus: "pending",
+        documentsSubmitted: false,
+        active: false,
+        // Format full name
+        fullName: `${form.firstName} ${form.lastName}`.trim()
+      });
+
+      alert("Registration submitted successfully! Please wait for admin approval.");
+      navigate("/seller/documents");
+      
+    } catch (err) {
+      console.error("Registration error:", err);
+      
+      // User-friendly error messages
+      let errorMessage = "Registration failed. Please try again.";
+      
+      if (err.code === 'auth/email-already-in-use') {
+        errorMessage = "This email is already registered. Please use a different email or login.";
+      } else if (err.code === 'auth/weak-password') {
+        errorMessage = "Password is too weak. Please use a stronger password.";
+      } else if (err.code === 'auth/invalid-email') {
+        errorMessage = "Invalid email address. Please enter a valid email.";
+      } else if (err.code === 'auth/network-request-failed') {
+        errorMessage = "Network error. Please check your internet connection.";
+      } else {
+        errorMessage = err.message || errorMessage;
+      }
+      
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const stepVariants = {
@@ -74,6 +166,17 @@ export default function Register() {
           ))}
         </div>
 
+        {/* Error Message */}
+        {error && (
+          <motion.div 
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mx-8 mt-6 p-3 bg-red-500/10 border border-red-500/30 rounded-lg"
+          >
+            <p className="text-sm text-red-400 text-center">{error}</p>
+          </motion.div>
+        )}
+
         {/* FORM */}
         <form onSubmit={handleSubmit} className="p-8 md:p-10">
           <AnimatePresence mode="wait">
@@ -96,15 +199,17 @@ export default function Register() {
                     name="firstName" 
                     value={form.firstName}
                     onChange={handleChange} 
-                    placeholder="First Name" 
+                    placeholder="First Name *" 
                     className="vist-input" 
+                    required
                   />
                   <input 
                     name="lastName" 
                     value={form.lastName}
                     onChange={handleChange} 
-                    placeholder="Last Name" 
+                    placeholder="Last Name *" 
                     className="vist-input" 
+                    required
                   />
                 </div>
                 <input 
@@ -112,16 +217,20 @@ export default function Register() {
                   value={form.email}
                   onChange={handleChange} 
                   type="email"
-                  placeholder="Email Address" 
+                  placeholder="Email Address *" 
                   className="vist-input" 
+                  required
                 />
                 <input 
                   name="phone" 
                   value={form.phone}
                   onChange={handleChange} 
                   type="tel"
-                  placeholder="Phone Number" 
+                  placeholder="Phone Number *" 
                   className="vist-input" 
+                  required
+                  pattern="[0-9]{10}"
+                  title="Please enter a valid 10-digit phone number"
                 />
               </motion.div>
             )}
@@ -143,16 +252,18 @@ export default function Register() {
                   name="businessName" 
                   value={form.businessName}
                   onChange={handleChange} 
-                  placeholder="Business Name" 
+                  placeholder="Business Name *" 
                   className="vist-input" 
+                  required
                 />
                 <select 
                   name="businessType" 
                   value={form.businessType}
                   onChange={handleChange} 
                   className="vist-input"
+                  required
                 >
-                  <option value="">Select Business Type</option>
+                  <option value="">Select Business Type *</option>
                   <option value="individual">Individual</option>
                   <option value="private">Private Ltd</option>
                   <option value="partnership">Partnership</option>
@@ -186,37 +297,43 @@ export default function Register() {
                   name="address" 
                   value={form.address}
                   onChange={handleChange} 
-                  placeholder="Full Business Address" 
+                  placeholder="Full Business Address *" 
                   className="vist-input h-24 resize-none" 
                   rows={4}
+                  required
                 />
                 <div className="grid md:grid-cols-3 gap-4">
                   <input 
                     name="city" 
                     value={form.city}
                     onChange={handleChange} 
-                    placeholder="City" 
+                    placeholder="City *" 
                     className="vist-input" 
+                    required
                   />
                   <input 
                     name="state" 
                     value={form.state}
                     onChange={handleChange} 
-                    placeholder="State" 
+                    placeholder="State *" 
                     className="vist-input" 
+                    required
                   />
                   <input 
                     name="pincode" 
                     value={form.pincode}
                     onChange={handleChange} 
-                    placeholder="Pincode" 
+                    placeholder="Pincode *" 
                     className="vist-input" 
+                    required
+                    pattern="[0-9]{6}"
+                    title="Please enter a valid 6-digit pincode"
                   />
                 </div>
               </motion.div>
             )}
 
-            {/* STEP 4: Account Security - FIXED */}
+            {/* STEP 4: Account Security */}
             {step === 4 && (
               <motion.div 
                 key="step4" 
@@ -310,7 +427,8 @@ export default function Register() {
               <button 
                 type="button" 
                 onClick={prevStep}
-                className="flex-1 py-3 bg-[#1e293b] hover:bg-[#334155] rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all border border-white/10"
+                disabled={loading}
+                className="flex-1 py-3 bg-[#1e293b] hover:bg-[#334155] rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all border border-white/10 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <FiArrowLeft /> Back
               </button>
@@ -327,10 +445,22 @@ export default function Register() {
             ) : (
               <button 
                 type="submit"
-                disabled={form.password !== form.confirmPassword || form.password.length < 8}
+                disabled={loading || form.password !== form.confirmPassword || form.password.length < 8}
                 className="flex-[2] py-3 bg-gradient-to-r from-purple-500 to-blue-600 rounded-xl font-bold text-xs uppercase flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-lg shadow-purple-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Submit Application <FiCheckCircle />
+                {loading ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    Submit Application <FiCheckCircle />
+                  </>
+                )}
               </button>
             )}
           </div>

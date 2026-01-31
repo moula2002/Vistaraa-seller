@@ -1,21 +1,19 @@
+// AppRoutes.js
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-// Pages
 import Dashboard from "../pages/Dashboard";
 import Products from "../pages/Products";
 import AddProduct from "../pages/AddProduct";
 import EditProduct from "../pages/EditProduct";
 import Orders from "../pages/Orders";
-import Customers from "../pages/Customers";
 import Profile from "../pages/Profile";
 import SellerDocuments from "../pages/SellerDocuments";
 import SellerPendingApproval from "../pages/SellerPendingApproval";
 
-// Auth Pages
 import Login from "../auth/Login";
 import Register from "../auth/Register";
+import ForgotPassword from "../auth/ForgotPassword"; // ✅ ADDED
 
-// Layout & Protected Route
 import SellerLayout from "../components/layout/SellerLayout";
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -24,15 +22,16 @@ export default function AppRoutes() {
     <BrowserRouter>
       <Routes>
 
-        {/* ================= AUTH ROUTES ================= */}
+        {/* AUTH */}
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Register />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} /> {/* ✅ ADDED */}
 
-        {/* ✅ Seller Documents Page (After Register) */}
+        {/* PUBLIC SELLER FLOW (NOT PROTECTED) */}
         <Route path="/seller/documents" element={<SellerDocuments />} />
         <Route path="/seller/pending" element={<SellerPendingApproval />} />
 
-        {/* ================= PROTECTED SELLER PANEL ================= */}
+        {/* PROTECTED SELLER PANEL */}
         <Route
           path="/"
           element={
@@ -44,9 +43,8 @@ export default function AppRoutes() {
           <Route index element={<Dashboard />} />
           <Route path="products" element={<Products />} />
           <Route path="products/add" element={<AddProduct />} />
-          <Route path="products/edit" element={<EditProduct />} />
+          <Route path="products/edit/:id" element={<EditProduct />} />
           <Route path="orders" element={<Orders />} />
-          <Route path="customers" element={<Customers />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
